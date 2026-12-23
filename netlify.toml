@@ -1,0 +1,17 @@
+[build]
+  publish = "build/web"
+
+# Single Page Application (SPA) fallback so refreshing any route serves index.html
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Security headers and explicit Web Bluetooth permission policy over HTTPS
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "bluetooth=(self)"

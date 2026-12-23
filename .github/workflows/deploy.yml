@@ -1,0 +1,70 @@
+name: Deploy Flutter Web to Netlify
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-deploy:
+    name: Build Flutter Web & Deploy to Netlify
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Verify Flutter toolchain
+        run: flutter --version
+
+      - name: Fetch Flutter dependencies
+        run: flutter pub get
+
+      - name: Run static analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run automated unit & widget tests
+        run: flutter test
+
+      - name: Build Flutter Web (release)
+        run: flutter build web --release
+
+      - name: Verify web build output
+        run: |
+          if [ ! -f "build/web/index.html" ]; then
+            echo "::error::Flutter web build failed: build/web/index.html not found."
+            exit 1
+          fi
+          ls -la build/web
+
+      - name: Setup Node.js for Netlify CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate Netlify deployment secrets
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "::error::Missing required GitHub Secrets: NETLIFY_AUTH_TOKEN and/or NETLIFY_SITE_ID."
+            exit 1
+          fi
+
+      - name: Deploy build/web to Netlify
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          npx --yes netlify-cli@17 deploy --prod --dir=build/web --message "Deploy commit ${GITHUB_SHA}"
